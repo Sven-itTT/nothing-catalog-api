@@ -229,53 +229,151 @@ Query: `page` (по умолчанию 1), `limit` (1–100, по умолчан
 
 ### 5.3. Категории
 
-| Метод | URL | Права | Описание |
-|---|---|---|---|
-| GET | `/api/categories` | все | Список с `_count.products` |
-| GET | `/api/categories/:id` | все | Категория и товары (`include`) |
-| POST | `/api/categories` | admin | Создание |
-| PATCH | `/api/categories/:id` | admin | Частичное изменение |
-| DELETE | `/api/categories/:id` | admin | Удаление (только если нет товаров) |
+#### GET `/api/categories` — публичный
 
-Тело для `POST/PATCH`:
+Список категорий с количеством товаров. Тело запроса отсутствует, заголовки не требуются.
+
+Ответ `200`:
+
+```json
+{ "data": [ { "id": "uuid", "slug": "audio", "name": "Audio", "description": "Наушники и колонки",
+  "createdAt": "2026-11-29T...", "_count": { "products": 2 } } ] }
+```
+
+Ошибки: `500`.
+
+#### GET `/api/categories/:id` — публичный
+
+Параметр пути: `:id` — UUID категории. Категория вместе с товарами через Prisma `include`.
+
+Ответ `200`:
+
+```json
+{ "data": { "id": "uuid", "slug": "audio", "name": "Audio",
+  "products": [ { "id": "uuid", "slug": "nothing-ear-2", "name": "Nothing Ear (2)", "price": "149.00" } ] } }
+```
+
+Ошибки: `400` (`id` не UUID), `404` (`Category not found`), `500`.
+
+#### POST `/api/categories` — `admin`
+
+Заголовки: `Content-Type: application/json`, `Authorization: Bearer <adminToken>`.
+
+Request Body (обязательные поля — `slug`, `name`):
 
 ```json
 { "slug": "wearables", "name": "Wearables", "description": "Часы и устройства" }
 ```
 
-Ответы: `200`/`201`, `{ "data": ... }`. Ошибки: `400` (валидация/id), `401`, `403`, `404`, `409` (дубль slug или категория не пуста), `500`.
+Ответ `201`: `{ "data": { "id": "uuid", "slug": "wearables", "name": "Wearables", "description": "...", "createdAt": "..." } }`.
+
+Ошибки: `400` (валидация), `401` (нет JWT), `403` (роль `user`), `409` (дубль `slug`), `500`.
+
+#### PATCH `/api/categories/:id` — `admin`
+
+Заголовки те же. Параметр пути: `:id` — UUID. Частичное изменение: достаточно одного из `slug`, `name`, `description`.
+
+```json
+{ "name": "Wearables & Audio" }
+```
+
+Ответ `200`: обновлённая категория в `{ "data": ... }`. Ошибки: `400`, `401`, `403`, `404`, `409`, `500`.
+
+#### DELETE `/api/categories/:id` — `admin`
+
+Заголовок: `Authorization: Bearer <adminToken>`. Тело отсутствует.
+
+Ответ `200`: `{ "data": { "id": "uuid", "deleted": true } }`. Ошибки: `400`, `401`, `403`, `404`, `409` (в категории есть товары — `ON DELETE RESTRICT`), `500`.
 
 ### 5.4. Характеристики
 
-| Метод | URL | Права | Описание |
-|---|---|---|---|
-| GET | `/api/attributes?productId=<uuid>` | все | Список, фильтр по товару |
-| GET | `/api/attributes/:id` | все | Одна характеристика с товаром |
-| POST | `/api/attributes` | admin | Создание |
-| PATCH | `/api/attributes/:id` | admin | Изменение |
-| DELETE | `/api/attributes/:id` | admin | Удаление |
+#### GET `/api/attributes` — публичный
+
+Query-параметр `productId` (UUID) — необязательный фильтр по товару. Тело отсутствует.
+
+Ответ `200`:
+
+```json
+{ "data": [ { "id": "uuid", "productId": "uuid", "key": "driver", "value": "11 mm custom dynamic",
+  "product": { "id": "uuid", "name": "Nothing Ear (2)", "slug": "nothing-ear-2" } } ] }
+```
+
+Ошибки: `400` (некорректный `productId`), `500`.
+
+#### GET `/api/attributes/:id` — публичный
+
+Параметр пути: `:id` — UUID характеристики. Ответ `200`: `{ "data": { "...", "product": { "id": "...", "name": "...", "slug": "..." } } }`. Ошибки: `400`, `404` (`Attribute not found`), `500`.
+
+#### POST `/api/attributes` — `admin`
+
+Заголовки: `Content-Type: application/json`, `Authorization: Bearer <adminToken>`.
+
+Request Body (обязательные поля — `productId`, `key`, `value`):
 
 ```json
 { "productId": "uuid-товара", "key": "battery", "value": "Up to 36 hours" }
 ```
 
-Ошибки: `400`, `401`, `403`, `404`, `409` (дубль пары `productId + key`), `500`.
+Ответ `201`: созданная характеристика с вложенным `product` в `{ "data": ... }`. Ошибки: `400` (валидация или несуществующий `productId`), `401`, `403`, `409` (пара `productId + key` уже есть), `500`.
+
+#### PATCH `/api/attributes/:id` — `admin`
+
+Частичное изменение полей `productId`, `key`, `value`.
+
+```json
+{ "value": "Up to 40 hours" }
+```
+
+Ответ `200`. Ошибки: `400`, `401`, `403`, `404`, `409`, `500`.
+
+#### DELETE `/api/attributes/:id` — `admin`
+
+Ответ `200`: `{ "data": { "id": "uuid", "deleted": true } }`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 
 ### 5.5. Остатки
 
-| Метод | URL | Права | Описание |
-|---|---|---|---|
-| GET | `/api/stock` | `user`, `admin` | Список остатков с товаром и полем `available` |
-| GET | `/api/stock/:id` | `user`, `admin` | Одна запись |
-| POST | `/api/stock` | admin | Создание остатка |
-| PATCH | `/api/stock/:id` | admin | Изменение `quantity` / `reserved` |
-| DELETE | `/api/stock/:id` | admin | Удаление |
+#### GET `/api/stock` — `user`, `admin`
+
+Заголовок: `Authorization: Bearer <token>`. Тело отсутствует. Каждая запись содержит вычисляемое поле `available = quantity - reserved`.
+
+Ответ `200`:
+
+```json
+{ "data": [ { "id": "uuid", "productId": "uuid", "quantity": 42, "reserved": 3, "available": 39,
+  "product": { "id": "uuid", "name": "Nothing Ear (2)", "slug": "nothing-ear-2" } } ] }
+```
+
+Ошибки: `401` (нет JWT), `403` — для гостя маршрут тоже недоступен до аутентификации, `500`.
+
+#### GET `/api/stock/:id` — `user`, `admin`
+
+Параметр пути: `:id` — UUID записи остатка. Ответ `200`: одна запись с `available` и `product` в `{ "data": ... }`. Ошибки: `400`, `401`, `404` (`Stock record not found`), `500`.
+
+#### POST `/api/stock` — `admin`
+
+Заголовки: `Content-Type: application/json`, `Authorization: Bearer <adminToken>`.
+
+Request Body (обязательные поля — `productId`, `quantity`; `reserved` по умолчанию `0`):
 
 ```json
 { "productId": "uuid-товара", "quantity": 42, "reserved": 3 }
 ```
 
-Ответ `200/201` включает `available: quantity - reserved`. Ошибки: `400` (валидация или `reserved > quantity`), `401`, `403`, `404`, `409` (остаток для товара уже есть), `500`.
+Ответ `201`: запись с `available: 39` в `{ "data": ... }`. Ошибки: `400` (валидация, несуществующий `productId` или `reserved > quantity`), `401`, `403`, `409` (остаток для товара уже существует), `500`.
+
+#### PATCH `/api/stock/:id` — `admin`
+
+Частичное изменение `quantity` и/или `reserved`.
+
+```json
+{ "quantity": 50, "reserved": 5 }
+```
+
+Ответ `200`: обновлённая запись с пересчитанным `available`. Ошибки: `400`, `401`, `403`, `404`, `500`.
+
+#### DELETE `/api/stock/:id` — `admin`
+
+Ответ `200`: `{ "data": { "id": "uuid", "deleted": true } }`. Ошибки: `400`, `401`, `403`, `404`, `500`.
 
 ### 5.6. Проверка API (curl)
 
