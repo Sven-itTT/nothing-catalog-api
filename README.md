@@ -371,6 +371,4 @@ nothing-catalog-api/
 ## 7. Автор
 
 **Sven-itTT** · версия 1.0.0 · 29.11.2026  
-Репозиторий: `https://github.com/<your-username>/nothing-catalog-api`  
-(замените `<your-username>` на свой логин после публикации:
-`git remote add origin https://github.com/<your-username>/nothing-catalog-api.git && git push -u origin main`)
+Репозиторий: https://github.com/Sven-itTT/nothing-catalog-api
