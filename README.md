@@ -1,0 +1,376 @@
+# NOTHING / CATALOG API
+
+**API каталога товаров: товары, категории, характеристики и остатки.**
+
+Визуальный язык проекта — монохром, точечная матрица и техническая типографика в духе бренда Nothing: никаких лишних обёрток, только структура, данные и их связи.
+
+---
+
+## 1. О проекте
+
+REST API для каталога устройств. Позволяет публично читать товары и категории, получать характеристики и остатки, а администраторам — управлять каталогом. Реализованы регистрация, вход по Argon2id + JWT и разграничение прав `user` / `admin`.
+
+**Тема:** каталог товаров бренда Nothing (аудио, носимые устройства, смартфоны).
+
+**Стек:** Node.js 20+, JavaScript (ES Modules), Express.js 5, PostgreSQL, Prisma ORM, Argon2id, JWT.
+
+Пояснительная записка: [`docs/report.md`](docs/report.md).
+
+### Сущности
+
+| Сущность | Назначение |
+|---|---|
+| `User` | Пользователь системы: имя, уникальный email, роль, хеш пароля |
+| `Category` | Категория товаров (Audio, Wearables, Phones) |
+| `Product` | Основная сущность: товар, цена, принадлежность категории |
+| `Attribute` | Характеристика товара «ключ — значение» |
+| `Stock` | Остаток по товару: quantity и reserved |
+
+### Системные требования
+
+- Node.js **20+** (проверено на 22.x), npm 10+
+- PostgreSQL **14+**
+- Git
+
+---
+
+## 2. Установка и запуск
+
+```bash
+# 1. Клонировать репозиторий
+git clone https://github.com/<your-username>/nothing-catalog-api.git
+cd nothing-catalog-api
+
+# 2. Зависимости
+npm install
+
+# 3. Переменные окружения
+cp .env.example .env        # Windows: copy .env.example .env
+# Отредактируйте .env: DATABASE_URL и JWT_SECRET
+
+# 4. Создать базу в PostgreSQL
+createdb nothing_catalog     # или через pgAdmin
+
+# 5. Применить миграции и заполнить тестовыми данными
+npx prisma migrate deploy
+npm run db:seed
+
+# 6. Запуск
+npm run dev                  # разработка
+npm start                    # продакшн
+```
+
+Сервер поднимется на `http://localhost:3000`, проверка: `GET http://localhost:3000/api/health`.
+
+### Переменные окружения (`.env`)
+
+| Переменная | Пример | Назначение |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/nothing_catalog?schema=public` | Подключение к PostgreSQL |
+| `JWT_SECRET` | случайная строка 48+ байт | Подпись access token |
+| `JWT_EXPIRES_IN` | `1h` | Время жизни токена |
+| `PORT` | `3000` | Порт сервера |
+| `NODE_ENV` | `development` | Режим работы |
+| `CORS_ORIGIN` | `*` | Разрешённый origin |
+| `RATE_LIMIT_MAX` | `300` | Лимит запросов в минуту с IP |
+
+`.env` и `node_modules` исключены через `.gitignore`; в репозитории лежит только `.env.example` без реальных секретов.
+
+Сгенерировать секрет:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+### Тестовые пользователи (только для разработки, создаются seed-ом)
+
+| Email | Пароль | Роль |
+|---|---|---|
+| `user@nothing.local` | `User12345` | `USER` |
+| `admin@nothing.local` | `Admin12345` | `ADMIN` |
+
+---
+
+## 3. Структура базы данных
+
+![ER-диаграмма базы данных Nothing Catalog API](docs/erd.png)
+
+**Связи:**
+
+- `categories.id` → `products.category_id` — **1 : N**, `ON DELETE RESTRICT` (нельзя удалить категорию с товарами);
+- `products.id` → `attributes.product_id` — **1 : N**, `ON DELETE CASCADE`, уникальная пара `(product_id, key)`;
+- `products.id` → `stock.product_id` — **1 : 1**, `ON DELETE CASCADE`, `product_id` уникален.
+
+Все первичные ключи — UUID, `created_at / updated_at` хранятся в UTC. Пароль пользователя сохраняется только как Argon2id-хеш в `password_hash`.
+
+Исходник схемы: [`prisma/schema.prisma`](prisma/schema.prisma), миграция: [`prisma/migrations/20261129140000_init/migration.sql`](prisma/migrations/20261129140000_init/migration.sql). Диаграмма воспроизводится скриптом `python docs/generate_erd.py`.
+
+---
+
+## 4. Права доступа
+
+| Ресурс | Гость | `user` | `admin` |
+|---|---|---|---|
+| `GET /api/products`, `/api/categories`, `/api/attributes` | да | да | да |
+| `GET /api/products/:id/attributes` | да | да | да |
+| `GET /api/stock` | **401** | да | да |
+| `GET /api/auth/me` | **401** | да | да |
+| `POST/PATCH/DELETE` товаров, категорий, атрибутов, остатков | **401** | **403** | да |
+
+Неавторизованный запрос → `401`, авторизованный, но с недостаточной ролью → `403`.
+
+---
+
+## 5. API
+
+Базовый URL: `http://localhost:3000/api`. Все тела — JSON. Успешные ответы обёрнуты в `{ "data": ... }` (список товаров — `{ "items": [...], "meta": {...} }`). Ошибки: `{ "error": { "message": "...", "details": [...] } }`.
+
+### 5.1. Аутентификация
+
+#### POST `/api/auth/register` — публичный
+
+Запрещено передавать `role` — роль всегда назначается сервером как `USER`.
+
+```json
+{ "name": "Demo User", "email": "user@nothing.local", "password": "User12345" }
+```
+
+Ответ `201`:
+
+```json
+{ "data": { "id": "uuid", "name": "Demo User", "email": "user@nothing.local", "role": "USER", "createdAt": "2026-11-29T..." } }
+```
+
+Ошибки: `400` (валидация / лишнее поле `role`), `409` (email уже занят), `500`.
+
+#### POST `/api/auth/login` — публичный
+
+```json
+{ "email": "admin@nothing.local", "password": "Admin12345" }
+```
+
+Ответ `200`:
+
+```json
+{ "data": { "accessToken": "eyJhbGciOi...", "tokenType": "Bearer", "expiresIn": "1h", "user": { "id": "uuid", "name": "Admin", "email": "admin@nothing.local", "role": "ADMIN" } } }
+```
+
+Ошибки: `400` (валидация), `401` (неверный email **или** пароль — одинаковое сообщение), `500`.
+
+#### GET `/api/auth/me` — `requireAuth`
+
+Заголовок: `Authorization: Bearer <token>`. Ответ `200`:
+
+```json
+{ "data": { "id": "uuid", "email": "admin@nothing.local", "name": "Admin", "role": "ADMIN" } }
+```
+
+Ошибки: `401` (нет/недействителен JWT).
+
+### 5.2. Товары (основная сущность, полный CRUD)
+
+#### GET `/api/products` — публичный
+
+Query: `page` (по умолчанию 1), `limit` (1–100, по умолчанию 20), `categoryId` (UUID), `search` (подстрока названия или slug).
+
+Ответ `200`:
+
+```json
+{
+  "items": [
+    { "id": "uuid", "slug": "nothing-ear-2", "name": "Nothing Ear (2)", "price": "149.00",
+      "categoryId": "uuid", "category": { "id": "uuid", "slug": "audio", "name": "Audio" },
+      "_count": { "attributes": 4 } }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 4, "pages": 1 }
+}
+```
+
+Ошибки: `400` (некорректные query-параметры), `500`.
+
+#### GET `/api/products/:id` — публичный
+
+Возвращает товар с включёнными `category`, `attributes`, `stock` (Prisma `include`). Ответ `200`:
+
+```json
+{ "data": { "id": "uuid", "slug": "nothing-ear-2", "name": "Nothing Ear (2)", "price": "149.00",
+  "category": { "id": "uuid", "slug": "audio", "name": "Audio" },
+  "attributes": [ { "key": "driver", "value": "11 mm custom dynamic" } ],
+  "stock": { "quantity": 42, "reserved": 3 } } }
+```
+
+Ошибки: `400` (id не UUID), `404`, `500`.
+
+#### GET `/api/products/:id/attributes` — публичный
+
+Список характеристик конкретного товара. Ответ `200`: `{ "data": [ { "id": "uuid", "key": "driver", "value": "...", "createdAt": "..." } ] }`. Ошибки: `400`, `404`, `500`.
+
+#### POST `/api/products` — `admin`
+
+```json
+{ "slug": "nothing-headphone-1", "name": "Nothing Headphone (1)", "description": "Over-ear", "price": 299.00, "categoryId": "uuid-категории" }
+```
+
+Ответ `201`: созданный товар с `include`. Ошибки: `400` (валидация или несуществующая категория), `401`, `403`, `409` (дубль slug), `500`.
+
+#### PATCH `/api/products/:id` — `admin`
+
+Частичное изменение: достаточно одного поля из `slug`, `name`, `description`, `price`, `categoryId`.
+
+```json
+{ "price": 279.00 }
+```
+
+Ответ `200`. Ошибки: `400`, `401`, `403`, `404`, `409`, `500`.
+
+#### DELETE `/api/products/:id` — `admin`
+
+Ответ `200`: `{ "data": { "id": "uuid", "deleted": true } }`. Ошибки: `400`, `401`, `403`, `404`, `500`.
+
+### 5.3. Категории
+
+| Метод | URL | Права | Описание |
+|---|---|---|---|
+| GET | `/api/categories` | все | Список с `_count.products` |
+| GET | `/api/categories/:id` | все | Категория и товары (`include`) |
+| POST | `/api/categories` | admin | Создание |
+| PATCH | `/api/categories/:id` | admin | Частичное изменение |
+| DELETE | `/api/categories/:id` | admin | Удаление (только если нет товаров) |
+
+Тело для `POST/PATCH`:
+
+```json
+{ "slug": "wearables", "name": "Wearables", "description": "Часы и устройства" }
+```
+
+Ответы: `200`/`201`, `{ "data": ... }`. Ошибки: `400` (валидация/id), `401`, `403`, `404`, `409` (дубль slug или категория не пуста), `500`.
+
+### 5.4. Характеристики
+
+| Метод | URL | Права | Описание |
+|---|---|---|---|
+| GET | `/api/attributes?productId=<uuid>` | все | Список, фильтр по товару |
+| GET | `/api/attributes/:id` | все | Одна характеристика с товаром |
+| POST | `/api/attributes` | admin | Создание |
+| PATCH | `/api/attributes/:id` | admin | Изменение |
+| DELETE | `/api/attributes/:id` | admin | Удаление |
+
+```json
+{ "productId": "uuid-товара", "key": "battery", "value": "Up to 36 hours" }
+```
+
+Ошибки: `400`, `401`, `403`, `404`, `409` (дубль пары `productId + key`), `500`.
+
+### 5.5. Остатки
+
+| Метод | URL | Права | Описание |
+|---|---|---|---|
+| GET | `/api/stock` | `user`, `admin` | Список остатков с товаром и полем `available` |
+| GET | `/api/stock/:id` | `user`, `admin` | Одна запись |
+| POST | `/api/stock` | admin | Создание остатка |
+| PATCH | `/api/stock/:id` | admin | Изменение `quantity` / `reserved` |
+| DELETE | `/api/stock/:id` | admin | Удаление |
+
+```json
+{ "productId": "uuid-товара", "quantity": 42, "reserved": 3 }
+```
+
+Ответ `200/201` включает `available: quantity - reserved`. Ошибки: `400` (валидация или `reserved > quantity`), `401`, `403`, `404`, `409` (остаток для товара уже есть), `500`.
+
+### 5.6. Проверка API (curl)
+
+Полный сценарий: регистрация → вход → CRUD → проверка прав.
+
+```bash
+BASE=http://localhost:3000/api
+
+# 1. Открытый список товаров
+curl -s "$BASE/products" | jq .
+
+# 2. Регистрация обычного пользователя
+curl -s -X POST "$BASE/auth/register" -H 'Content-Type: application/json' \
+  -d '{"name":"Demo User","email":"user@nothing.local","password":"User12345"}' | jq .
+
+# 3. Вход администратора
+ADMIN_TOKEN=$(curl -s -X POST "$BASE/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"admin@nothing.local","password":"Admin12345"}' | jq -r .data.accessToken)
+
+# 4. Кто я
+curl -s "$BASE/auth/me" -H "Authorization: Bearer $ADMIN_TOKEN" | jq .
+
+# 5. Ошибки: без токена -> 401, с ролью user -> 403
+curl -i -s -X POST "$BASE/products" -H 'Content-Type: application/json' -d '{}'
+USER_TOKEN=$(curl -s -X POST "$BASE/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"user@nothing.local","password":"User12345"}' | jq -r .data.accessToken)
+curl -i -s -X POST "$BASE/products" -H "Authorization: Bearer $USER_TOKEN" \
+  -H 'Content-Type: application/json' -d '{}'
+
+# 6. CREATE: взять id категории и создать товар
+CATEGORY_ID=$(curl -s "$BASE/categories" | jq -r '.data[0].id')
+curl -s -X POST "$BASE/products" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"slug\":\"nothing-ear-3\",\"name\":\"Nothing Ear (3)\",\"price\":199.00,\"categoryId\":\"$CATEGORY_ID\"}" | jq .
+
+# 7. READ: список и один товар
+curl -s "$BASE/products?search=ear" | jq .
+PRODUCT_ID=$(curl -s "$BASE/products" | jq -r '.items[0].id')
+curl -s "$BASE/products/$PRODUCT_ID" | jq .          # include category, attributes, stock
+
+# 8. UPDATE
+curl -s -X PATCH "$BASE/products/$PRODUCT_ID" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"price":179.00}' | jq .
+
+# 9. Связанные данные и остатки
+curl -s "$BASE/products/$PRODUCT_ID/attributes" | jq .
+curl -s "$BASE/stock" -H "Authorization: Bearer $USER_TOKEN" | jq .
+
+# 10. DELETE
+curl -s -X DELETE "$BASE/products/$PRODUCT_ID" -H "Authorization: Bearer $ADMIN_TOKEN" | jq .
+curl -i -s "$BASE/products/$PRODUCT_ID"          # 404
+```
+
+Коды, которые нужно увидеть: `200`, `201`, `400`, `401`, `403`, `404`, `409`, `500` (последний — при непредвиденной ошибке сервера; в нормальном сценарии не возникает).
+
+### 5.7. Автоматические тесты
+
+```bash
+npm test
+```
+
+10 тестов покрывают health-check, `401` без JWT, `403` для `user`, прохождение `requireRole` для `admin`, валидацию, запрет назначить себе `role: admin`, некорректный UUID, `me` по JWT и `404`.
+
+---
+
+## 6. Структура проекта
+
+```
+nothing-catalog-api/
+├── docs/
+│   ├── erd.png                 # ER-диаграмма
+│   └── generate_erd.py         # генератор диаграммы
+├── prisma/
+│   ├── schema.prisma           # модели и связи
+│   ├── migrations/             # SQL-миграция
+│   └── seed.js                 # тестовые данные
+├── src/
+│   ├── app.js / server.js
+│   ├── config/                 # env, PrismaClient
+│   ├── middleware/             # auth, validate, errorHandler
+│   ├── validators/             # схемы валидации
+│   ├── services/               # бизнес-логика и Prisma-запросы
+│   ├── controllers/
+│   ├── routes/
+│   └── utils/
+├── test/api.test.js
+├── .env.example
+└── README.md
+```
+
+---
+
+## 7. Автор
+
+**Sven-itTT** · версия 1.0.0 · 29.11.2026  
+Репозиторий: `https://github.com/<your-username>/nothing-catalog-api`  
+(замените `<your-username>` на свой логин после публикации:
+`git remote add origin https://github.com/<your-username>/nothing-catalog-api.git && git push -u origin main`)
