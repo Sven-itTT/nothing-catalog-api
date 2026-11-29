@@ -14,7 +14,7 @@ REST API для каталога устройств. Позволяет публ
 
 **Стек:** Node.js 20+, JavaScript (ES Modules), Express.js 5, PostgreSQL, Prisma ORM, Argon2id, JWT.
 
-Пояснительная записка: [`docs/report.md`](docs/report.md).
+Пояснительная записка: [`docs/report.md`](docs/report.md) · Сценарий демонстрации: [`docs/demo.md`](docs/demo.md) · Postman-коллекция: [`docs/postman_collection.json`](docs/postman_collection.json).
 
 ### Сущности
 
@@ -339,6 +339,8 @@ npm test
 
 10 тестов покрывают health-check, `401` без JWT, `403` для `user`, прохождение `requireRole` для `admin`, валидацию, запрет назначить себе `role: admin`, некорректный UUID, `me` по JWT и `404`.
 
+Готовый сценарий для защиты (запуск, регистрация, login, JWT, проверка прав `user`/`admin`, полный CRUD) — в [`docs/demo.md`](docs/demo.md). Для Postman можно импортировать [`docs/postman_collection.json`](docs/postman_collection.json) — в нём 19 запросов с автоматическим сохранением токенов.
+
 ---
 
 ## 6. Структура проекта
@@ -347,7 +349,10 @@ npm test
 nothing-catalog-api/
 ├── docs/
 │   ├── erd.png                 # ER-диаграмма
-│   └── generate_erd.py         # генератор диаграммы
+│   ├── generate_erd.py         # генератор диаграммы
+│   ├── report.md               # пояснительная записка
+│   ├── demo.md                 # сценарий демонстрации
+│   └── postman_collection.json # коллекция запросов
 ├── prisma/
 │   ├── schema.prisma           # модели и связи
 │   ├── migrations/             # SQL-миграция

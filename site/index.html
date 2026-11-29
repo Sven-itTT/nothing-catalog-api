@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NOTHING / CATALOG API</title>
+<style>
+  :root {
+    --bg: #050505;
+    --surface: #0d0d0d;
+    --line: #262626;
+    --muted: #8a8a8a;
+    --text: #ffffff;
+    --accent: #ff2d2d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background-color: var(--bg);
+    background-image: radial-gradient(#1d1d1d 1px, transparent 1px);
+    background-size: 22px 22px;
+    color: var(--text);
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+  a { color: inherit; text-decoration: none; }
+
+  /* top bar */
+  header {
+    border-bottom: 1px solid var(--line);
+    background: rgba(5,5,5,.88);
+    backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .bar { height: 68px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 14px; font-weight: 700; letter-spacing: .16em; font-size: 14px; }
+  .mark { width: 12px; height: 12px; background: var(--accent); display: inline-block; }
+  nav { display: flex; gap: 28px; font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+  nav a:hover { color: var(--text); }
+
+  /* hero */
+  .hero { padding: 104px 0 80px; border-bottom: 1px solid var(--line); }
+  .kicker { color: var(--accent); font-size: 12px; letter-spacing: .3em; text-transform: uppercase; margin-bottom: 26px; }
+  h1 { font-size: clamp(58px, 11vw, 148px); line-height: .88; letter-spacing: -.06em; font-weight: 700; }
+  h1 span { display: block; }
+  h1 .outline { color: transparent; -webkit-text-stroke: 1px #6b6b6b; }
+  .lede { margin-top: 34px; max-width: 620px; color: var(--muted); font-size: 16px; }
+  .lede b { color: var(--text); font-weight: 400; }
+  .status {
+    margin-top: 38px; display: inline-flex; align-items: center; gap: 12px;
+    border: 1px solid var(--line); background: var(--surface); padding: 12px 18px; font-size: 12px; letter-spacing: .1em;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+  /* metrics */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+  .metric { padding: 34px 0; border-right: 1px solid var(--line); padding-left: 26px; }
+  .metric:first-child { padding-left: 0; }
+  .metric:last-child { border-right: 0; }
+  .metric .num { font-size: 42px; font-weight: 700; line-height: 1; }
+  .metric .lbl { color: var(--muted); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; margin-top: 12px; }
+
+  section { padding: 88px 0; border-bottom: 1px solid var(--line); }
+  .sec-head { display: flex; align-items: baseline; gap: 20px; margin-bottom: 42px; }
+  .sec-no { color: var(--accent); font-size: 12px; letter-spacing: .2em; }
+  h2 { font-size: clamp(28px, 4vw, 46px); letter-spacing: -.03em; line-height: 1.1; }
+  .muted { color: var(--muted); }
+
+  /* entity cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .card { background: var(--surface); padding: 26px; min-height: 190px; }
+  .card .idx { color: var(--accent); font-size: 11px; letter-spacing: .2em; }
+  .card h3 { margin: 18px 0 10px; font-size: 20px; letter-spacing: .04em; }
+  .card p { color: var(--muted); font-size: 13px; }
+
+  /* endpoints */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 400; }
+  td:first-child { white-space: nowrap; }
+  .method { display: inline-block; min-width: 52px; color: var(--accent); font-weight: 700; }
+  .public { color: var(--muted); }
+  .admin { color: var(--text); }
+
+  /* two columns */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+  pre {
+    background: var(--surface); border: 1px solid var(--line); padding: 22px;
+    overflow-x: auto; font-size: 12.5px; color: #d6d6d6; line-height: 1.7;
+  }
+  .comment { color: var(--muted); }
+  ul { list-style: none; }
+  ul li { border-bottom: 1px solid var(--line); padding: 14px 0; color: var(--muted); font-size: 14px; }
+  ul li b { color: var(--text); font-weight: 400; }
+
+  .erd { border: 1px solid var(--line); display: block; width: 100%; height: auto; background: #050505; }
+
+  footer { padding: 46px 0 70px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 760px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .metric:nth-child(2) { border-right: 0; }
+    .split { grid-template-columns: 1fr; }
+    nav { display: none; }
+    .wrap { padding: 0 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <div class="brand"><span class="mark"></span>NOTHING / CATALOG API</div>
+    <nav>
+      <a href="#entities">СУЩНОСТИ</a>
+      <a href="#endpoints">API</a>
+      <a href="#access">ПРАВА</a>
+      <a href="#database">БД</a>
+      <a href="https://github.com/Sven-itTT/nothing-catalog-api" target="_blank">GITHUB</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="kicker">PRODUCT CATALOG / REST API / v1.0.0</div>
+    <h1><span>CATALOG</span><span class="outline">API.</span></h1>
+    <p class="lede">Товары, категории, характеристики и остатки. <b>Пять сущностей, полный CRUD, JWT и три уровня доступа.</b> Ничего лишнего — только структура и данные.</p>
+    <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">ПРОВЕРКА СЕРВЕРА...</span></div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric"><div class="num">05</div><div class="lbl">сущностей</div></div>
+    <div class="metric"><div class="num">19</div><div class="lbl">маршрутов</div></div>
+    <div class="metric"><div class="num">03</div><div class="lbl">роли доступа</div></div>
+    <div class="metric"><div class="num">100<span style="font-size:20px">%</span></div><div class="lbl">JSON</div></div>
+  </div>
+
+  <section id="entities">
+    <div class="sec-head"><span class="sec-no">01 /</span><h2>Модель данных</h2></div>
+    <div class="cards">
+      <div class="card"><div class="idx">ENTITY 01</div><h3>User</h3><p>Имя, уникальный email, роль и Argon2id-хеш пароля. Открытый пароль не хранится.</p></div>
+      <div class="card"><div class="idx">ENTITY 02</div><h3>Category</h3><p>Группы товаров: Audio, Wearables, Phones. Связь 1 : N с товарами.</p></div>
+      <div class="card"><div class="idx">ENTITY 03</div><h3>Product</h3><p>Основная сущность: slug, название, цена, категория. Полный CRUD.</p></div>
+      <div class="card"><div class="idx">ENTITY 04</div><h3>Attribute</h3><p>Характеристики «ключ — значение», уникальные в рамках товара.</p></div>
+      <div class="card"><div class="idx">ENTITY 05</div><h3>Stock</h3><p>Остаток: quantity, reserved и вычисляемое поле available.</p></div>
+    </div>
+  </section>
+
+  <section id="endpoints">
+    <div class="sec-head"><span class="sec-no">02 /</span><h2>Endpoint'ы</h2><span class="muted">/api</span></div>
+    <table>
+      <thead><tr><th>Метод</th><th>Путь</th><th>Права</th><th>Описание</th></tr></thead>
+      <tbody>
+        <tr><td><span class="method">GET</span></td><td>/health</td><td class="public">guest</td><td>Статус сервиса</td></tr>
+        <tr><td><span class="method">POST</span></td><td>/auth/register</td><td class="public">guest</td><td>Регистрация с ролью user</td></tr>
+        <tr><td><span class="method">POST</span></td><td>/auth/login</td><td class="public">guest</td><td>JWT access token</td></tr>
+        <tr><td><span class="method">GET</span></td><td>/auth/me</td><td class="admin">user / admin</td><td>Текущий пользователь</td></tr>
+        <tr><td><span class="method">GET</span></td><td>/products</td><td class="public">guest</td><td>Список, пагинация, поиск</td></tr>
+        <tr><td><span class="method">GET</span></td><td>/products/:id</td><td class="public">guest</td><td>Товар + category, attributes, stock</td></tr>
+        <tr><td><span class="method">POST</span></td><td>/products</td><td class="admin">admin</td><td>Создание, 201</td></tr>
+        <tr><td><span class="method">PATCH</span></td><td>/products/:id</td><td class="admin">admin</td><td>Частичное изменение</td></tr>
+        <tr><td><span class="method">DELETE</span></td><td>/products/:id</td><td class="admin">admin</td><td>Удаление</td></tr>
+        <tr><td><span class="method">GET</span></td><td>/categories</td><td class="public">guest</td><td>Список категорий</td></tr>
+        <tr><td><span class="method">GET</span></td><td>/attributes</td><td class="public">guest</td><td>Характеристики</td></tr>
+        <tr><td><span class="method">GET</span></td><td>/stock</td><td class="admin">user / admin</td><td>Остатки</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:20px;font-size:12px">Полный список из 19 маршрутов — в <a href="https://github.com/Sven-itTT/nothing-catalog-api#5-api" target="_blank" style="color:var(--text)">README.md</a>.</p>
+  </section>
+
+  <section id="access">
+    <div class="sec-head"><span class="sec-no">03 /</span><h2>Доступ и проверка</h2></div>
+    <div class="split">
+      <div>
+        <ul>
+          <li><b>Guest</b> — читает каталог, получает 401 на защищённые маршруты</li>
+          <li><b>User</b> — плюс чтение остатков и /auth/me, но 403 на запись</li>
+          <li><b>Admin</b> — полное управление каталогом</li>
+          <li><b>401</b> — нет или недействителен JWT</li>
+          <li><b>403</b> — недостаточно прав</li>
+          <li><b>409</b> — конфликт уникальных данных</li>
+        </ul>
+      </div>
+      <pre><span class="comment"># вход администратора</span>
+TOKEN=$(curl -s -X POST \
+  http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@nothing.local",
+       "password":"Admin12345"}' \
+  | jq -r .data.accessToken)
+
+<span class="comment"># защищённый запрос</span>
+curl http://localhost:3000/api/stock \
+  -H "Authorization: Bearer $TOKEN"</pre>
+    </div>
+  </section>
+
+  <section id="database">
+    <div class="sec-head"><span class="sec-no">04 /</span><h2>Структура базы данных</h2></div>
+    <img class="erd" src="erd.png" alt="ER-диаграмма базы данных" />
+    <p class="muted" style="margin-top:18px;font-size:12px">Диаграмма в монохромной стилистике Nothing. Источник — prisma/schema.prisma.</p>
+  </section>
+
+  <footer>
+    <div>SVEN-ITTT / 29.11.2026 / v1.0.0</div>
+    <div><a href="https://github.com/Sven-itTT/nothing-catalog-api" target="_blank">GITHUB.COM/SVEN-ITTT/NOTHING-CATALOG-API</a></div>
+  </footer>
+</div>
+
+<script>
+  fetch('http://localhost:3000/api/health')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (data) {
+      document.getElementById('statusDot').classList.add('on');
+      document.getElementById('statusText').textContent =
+        'API ONLINE / ' + data.service.toUpperCase() + ' / v' + data.version;
+    })
+    .catch(function () {
+      document.getElementById('statusText').textContent = 'API OFFLINE';
+    });
+</script>
+
+</body>
+</html>
