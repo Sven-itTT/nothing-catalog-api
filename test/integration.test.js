@@ -92,11 +92,13 @@ integrationTest('full CRUD cycle: create, read, patch, delete, 404', async () =>
 
 integrationTest('duplicate slug returns 409 and invalid category returns 400', async () => {
   const admin = tokenFor('ADMIN');
+  const category = await prisma.category.findFirst({ where: { slug: 'audio' }, select: { id: true } });
+
   const duplicate = await request(app)
     .post('/api/products')
     .set('Authorization', `Bearer ${admin}`)
-    .send({ slug: 'nothing-ear-2', name: 'Duplicate', price: 1, categoryId: '00000000-0000-4000-8000-000000000001' });
-  assert.equal(duplicate.status, 409);
+    .send({ slug: 'nothing-ear-2', name: 'Duplicate', price: 1, categoryId: category.id });
+  assert.equal(duplicate.status, 409, JSON.stringify(duplicate.body));
 
   const badFk = await request(app)
     .post('/api/products')
