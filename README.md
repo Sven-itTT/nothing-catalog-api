@@ -16,7 +16,7 @@ REST API для каталога устройств. Позволяет публ
 
 Пояснительная записка: [`docs/report.md`](docs/report.md) · Сценарий демонстрации: [`docs/demo.md`](docs/demo.md) · Postman-коллекция: [`docs/postman_collection.json`](docs/postman_collection.json).
 
-Видео-инструкция по сдаче (14 шагов, 1:31): `nothing-catalog-api-submission-guide.mp4` в корне рабочей папки. Видео воспроизводится скриптом [`docs/generate_video.py`](docs/generate_video.py) (`pip install pillow imageio-ffmpeg`).
+Видео-инструкция по сдаче (14 шагов, 1:31): `nothing-catalog-api-submission-guide.mp4` в корне рабочей папки. Видео воспроизводится скриптом [`docs/generate_video.py`](docs/generate_video.py) (`pip install pillow imageio-ffmpeg`). Короткая памятка «что делать за компьютером»: [`docs/at-college.md`](docs/at-college.md).
 
 ### Сущности
 
