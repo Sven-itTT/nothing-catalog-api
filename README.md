@@ -433,11 +433,26 @@ curl -i -s "$BASE/products/$PRODUCT_ID"          # 404
 
 ### 5.7. Автоматические тесты
 
+**Локально без базы:**
+
 ```bash
 npm test
 ```
 
-10 тестов покрывают health-check, `401` без JWT, `403` для `user`, прохождение `requireRole` для `admin`, валидацию, запрет назначить себе `role: admin`, некорректный UUID, `me` по JWT и `404`.
+10 тестов покрывают health-check, `401` без JWT, `403` для `user`, прохождение `requireRole` для `admin`, валидацию, запрет назначить себе `role: admin`, некорректный UUID, `me` по JWT и `404`. Ещё 6 интеграционных тестов автоматически пропускаются, если PostgreSQL недоступен.
+
+**Все тесты, включая интеграционные с PostgreSQL:**
+
+```bash
+# 1. Поднять PostgreSQL и задать DATABASE_URL в .env
+npx prisma migrate deploy
+npm run db:seed
+RUN_DB_TESTS=1 npm test
+```
+
+Интеграционные тесты (`test/integration.test.js`) проверяют реальные запросы к БД: список товаров со связанными категориями, `include` характеристик и остатков, полный CRUD-цикл, `409` при дубле slug, `400` при неверном внешнем ключе, регистрацию/login и `401` для остатков без JWT.
+
+**Автоматический запуск в GitHub Actions:** [`.github/workflows/tests.yml`](.github/workflows/tests.yml) срабатывает при каждом `push`, `pull_request` и вручную (`workflow_dispatch`). Workflow поднимает сервис PostgreSQL 16, выполняет `npm ci`, `prisma generate`, `migrate deploy`, `db:seed`, запускает **все 16 тестов** на Node.js 20 и 22 и проверяет схему через `prisma validate`. Статус виден во вкладке Actions репозитория.
 
 Готовый сценарий для защиты (запуск, регистрация, login, JWT, проверка прав `user`/`admin`, полный CRUD) — в [`docs/demo.md`](docs/demo.md). Для Postman можно импортировать [`docs/postman_collection.json`](docs/postman_collection.json) — в нём 19 запросов с автоматическим сохранением токенов.
 
@@ -466,7 +481,10 @@ nothing-catalog-api/
 │   ├── controllers/
 │   ├── routes/
 │   └── utils/
-├── test/api.test.js
+├── test/
+│   ├── api.test.js             # 10 тестов без БД
+│   └── integration.test.js     # 6 тестов с PostgreSQL
+├── .github/workflows/tests.yml # CI: push/PR → PostgreSQL → 16 тестов
 ├── .env.example
 └── README.md
 ```

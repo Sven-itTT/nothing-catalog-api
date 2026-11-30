@@ -206,4 +206,5 @@ npm run db:studio
 - [ ] Нет токена → 401, user на admin-маршруте → 403, admin → 201
 - [ ] CRUD товара: 201 → 200 → 200 → 200 → 404
 - [ ] Связанные данные через `include` показаны
-- [ ] `npm test` — 10/10 тестов
+- [ ] `npm test` — 10/10 тестов (ещё 6 интеграционных — с PostgreSQL)
+- [ ] GitHub Actions: зелёный статус workflow Tests на Node.js 20 и 22
