@@ -1,4 +1,4 @@
-# NOTHING / CATALOG API
+CATALOG API
 
 **REST API каталога товаров:** товары, категории, характеристики и остатки.
 
