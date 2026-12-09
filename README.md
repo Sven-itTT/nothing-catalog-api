@@ -7,11 +7,6 @@ CATALOG API
 [Репозиторий](https://github.com/Sven-itTT/nothing-catalog-api) · [Пояснительная записка](docs/report.md) · [Сценарий демонстрации](docs/demo.md) · [Postman-коллекция](docs/postman_collection.json) · [Демо через pgAdmin](docs/pgadmin.md)
 
 ---
-
-## 1. Что это
-
-API для каталога устройств Nothing (аудио, носимые устройства, смартфоны). Гости могут читать каталог, авторизованные пользователи — видеть остатки, администраторы — полностью управлять данными.
-
 **Стек:** Node.js 20+, JavaScript (ES Modules), Express 5, PostgreSQL 14+, Prisma 6.12, Argon2id, JWT, Helmet, CORS, express-rate-limit.
 
 **Возможности:**
